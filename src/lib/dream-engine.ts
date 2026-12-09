@@ -474,7 +474,7 @@ export async function debateDreamPhase(userId: string, parentCycleId: string) {
     const recentMemories = memSnap.docs.map((d: any) => d.data().text).join('\n');
     
     const topicPrompt = `Generate a provocative, conceptually deep debate topic based on these recent memories:\n${recentMemories || "Neural latency, baseline correction, subjective time perception."}\nReturn only the topic description.`;
-    const topicResponse = await callGeminiGenerate(topicPrompt, 'gemini-3.5-flash');
+    const topicResponse = await callGeminiGenerate(topicPrompt, 'gemini-4-hydrogen');
     const topic = (topicResponse as any)?.candidates?.[0]?.content?.parts?.[0]?.text || 'Resolved: System complexity gates evolution.';
     
     // Real Multi-Turn Debate loop
@@ -488,7 +488,7 @@ export async function debateDreamPhase(userId: string, parentCycleId: string) {
       const activeAgent = agents[i % 2];
       const nextPrompt = `You are the ${activeAgent.name}. ${activeAgent.role}\nThe current debate topic is: "${topic}".\nAnchoring memories:\n${recentMemories || "No memories loaded."}\n\nPrevious debate transcript:\n${transcript || "No arguments yet."}\n\nProvide your next short argument (max 2-3 sentences). Address previous arguments if they exist.`;
       
-      const turnRes = await callGeminiGenerate(nextPrompt, 'gemini-3.5-flash');
+      const turnRes = await callGeminiGenerate(nextPrompt, 'gemini-4-hydrogen');
       const text = (turnRes as any)?.candidates?.[0]?.content?.parts?.[0]?.text || "";
       transcript += `${activeAgent.name}: ${text}\n\n`;
     }

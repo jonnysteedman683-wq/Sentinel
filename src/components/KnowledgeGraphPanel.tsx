@@ -5,6 +5,12 @@ import { sphericalKMeans } from '../lib/clustering.js';
 
 const KnowledgeGraph3D = lazy(() => import('./KnowledgeGraph3D.js'));
 
+export interface Spark {
+  id: string;
+  text: string;
+  embedding: number[];
+}
+
 interface KBNode extends d3.SimulationNodeDatum { id: string; text: string; source: string; embedding: number[]; cluster: number; px_init: number; py_init: number; }
 interface Edge extends d3.SimulationLinkDatum<KBNode> { sim: number; }
 

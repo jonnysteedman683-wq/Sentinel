@@ -93,13 +93,19 @@ export function ErrorProvider({ children }: { children: ReactNode }) {
 
   // Listen to unhandled window errors and promise rejections globally
   useEffect(() => {
+    const isIgnoredDevNoise = (err: unknown) => {
+      const msg = err instanceof Error ? err.message : String(err || '');
+      return msg.includes('ResizeObserver') || msg.includes('WebSocket closed without opened');
+    };
+
     const handleErrorEvent = (event: ErrorEvent) => {
       // Prevent double tracking in development environment
-      if (event.error?.message?.includes('ResizeObserver')) return;
+      if (isIgnoredDevNoise(event.error || event.message)) return;
       addError(event.error || event.message);
     };
 
     const handleRejectionEvent = (event: PromiseRejectionEvent) => {
+      if (isIgnoredDevNoise(event.reason)) return;
       addError(event.reason);
     };
 

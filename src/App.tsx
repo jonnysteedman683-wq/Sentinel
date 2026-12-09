@@ -8,7 +8,7 @@ import { MemoryTab } from "./components/tabs/MemoryTab.js";
 import { BrainsTab } from "./components/tabs/BrainsTab.js";
 import { InfoTooltip } from "./components/InfoTooltip.js";
 import { ErrorBoundary } from './components/ErrorBoundary.js';
-import { handleSlashCommand, type CommandContext } from './lib/CommandDelegator.js';
+import { handleSlashCommand, CommandContext } from './lib/CommandDelegator.js';
 import { HelpWidget, VitalsWidget, LogsWidget, DiagnosticWidget, RebootWidget } from './components/CommandWidgets.js';
 import { QpuErdWidget } from './components/QpuErdWidget.js';
 import { SelfHealingErrorCard } from './components/SelfHealingErrorCard.js';
@@ -22,7 +22,7 @@ import VitalsDashboard from "./components/VitalsDashboard.js";
 import { formatTimeAgo } from './lib/utils.js';
 import { SentimentDriftChart } from "./components/SentimentDriftChart.js";
 import { MindMap } from "./components/MindMap.js";
-import type { Spark } from "./components/KnowledgeGraphPanel.js";
+import { Spark } from "./components/KnowledgeGraphPanel.js";
 import { CuriousAgent } from './lib/rl-agent.js';
 import { localDb } from './lib/local-db.js';
 import { runPredictivePrefetch } from './lib/predictive-prefetch.js';
@@ -30,18 +30,17 @@ import { Brainstorm } from './components/Brainstorm.js';
 import { NeuralIntentPanel } from "./components/NeuralIntentPanel.js";
 import { NeuralDebugger } from './components/NeuralDebugger.js';
 import { MemoriaDashboard } from './components/MemoriaDashboard.js';
-import UniSyncMemoryPanel from './components/UniSyncMemoryPanel.js';
 
 import { ExecutiveIntegrationNode } from './components/ExecutiveIntegrationNode.js';
 import { LandingScreen } from './components/LandingScreen.js';
 import { AutoDebugger } from './components/AutoDebugger.js';
 import TelemetryDashboard from './components/TelemetryDashboard.js';
-import { MemoryNudge, type Memory as NudgeMemory } from './components/MemoryNudge.js';
-import { ConsolidationSuggestion, type ConsolidationProposal } from './components/ConsolidationSuggestion.js';
+import { MemoryNudge, Memory as NudgeMemory } from './components/MemoryNudge.js';
+import { ConsolidationSuggestion, ConsolidationProposal } from './components/ConsolidationSuggestion.js';
 import { OnboardingWizard } from './components/OnboardingWizard.js';
 import InsightReveal from './components/InsightReveal.js';
 import InsightFeed from './components/InsightFeed.js';
-import { fetchNudgeMemory, logSystemEvent, fetchConsolidationProposal, confirmMemory, getLatestUnconsolidatedChatId, fetchInsight, saveInsightMemory, type InsightData, ingestTelemetry } from './lib/api.js';
+import { fetchNudgeMemory, logSystemEvent, fetchConsolidationProposal, confirmMemory, getLatestUnconsolidatedChatId, fetchInsight, saveInsightMemory, InsightData, ingestTelemetry } from './lib/api.js';
 import { auth, db, anonymousSignIn, onAuthStateChanged, handleFirestoreError, OperationType, collection, doc, setDoc, getDoc, addDoc, getDocs, deleteDoc, query, orderBy, limit, onSnapshot, setQuotaExceeded } from './firebase.js';
 import { ContextMenu } from './components/ContextMenu.js';
 
@@ -104,7 +103,7 @@ export const PERSONAS: Persona[] = [
   }
 ];
 
-import type { SystemLog, SystemHealthVector } from './types.js';
+import { SystemLog, SystemHealthVector } from './types.js';
 
 interface Message {
   id: string;
@@ -336,25 +335,24 @@ function MainApp() {
   const [slmProgress, setSlmProgress] = useState<any>(null);
 
   useEffect(() => {
-    if (typeof Worker !== 'undefined') {
-      mlWorkerRef.current = new Worker(new URL('./lib/ml.worker.ts', import.meta.url), { type: 'module' });
+    if (typeof Worker === 'undefined') return;
+    mlWorkerRef.current = new Worker(new URL('./lib/ml.worker.ts', import.meta.url), { type: 'module' });
 
-      slmWorkerRef.current = new Worker(new URL('./lib/slm-worker.ts', import.meta.url), { type: 'module' });
-      slmWorkerRef.current.addEventListener('message', (e) => {
-          if (e.data.type === 'loaded') {
-              setSlmLoaded(true);
-          } else if (e.data.type === 'progress') {
-              setSlmProgress(e.data.progress);
-          } else if (e.data.type === 'complete' && e.data.id && e.data.id.startsWith('intrusive_')) {
-              // Add intrusive thought as a system log or minor message
-              const thought = e.data.result;
-              if (thought) {
-                setMessages(prev => [...prev, { id: e.data.id, role: 'ai', content: '', selfAnalysis: `[SLM System 1 Insight] ${thought}` }]);
-              }
-          }
-      });
-      slmWorkerRef.current.postMessage({ action: 'load' });
-    }
+    slmWorkerRef.current = new Worker(new URL('./lib/slm-worker.ts', import.meta.url), { type: 'module' });
+    slmWorkerRef.current.addEventListener('message', (e) => {
+        if (e.data.type === 'loaded') {
+            setSlmLoaded(true);
+        } else if (e.data.type === 'progress') {
+            setSlmProgress(e.data.progress);
+        } else if (e.data.type === 'complete' && e.data.id && e.data.id.startsWith('intrusive_')) {
+            // Add intrusive thought as a system log or minor message
+            const thought = e.data.result;
+            if (thought) {
+              setMessages(prev => [...prev, { id: e.data.id, role: 'ai', content: '', selfAnalysis: `[SLM System 1 Insight] ${thought}` }]);
+            }
+        }
+    });
+    slmWorkerRef.current.postMessage({ action: 'load' });
 
     return () => {
       if (mlWorkerRef.current) mlWorkerRef.current.terminate();
@@ -486,7 +484,7 @@ function MainApp() {
     };
   }, [appView, addLog]);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [activeModel, setActiveModel] = useState('gemini-1.5-flash');
+  const [activeModel, setActiveModel] = useState('gemini-4-hydrogen');
   const [isSpeaking, setIsSpeaking] = useState(false);
   const isTtsEnabled = false;
 
@@ -921,7 +919,16 @@ function MainApp() {
           if (data.neuralSway) setNeuralSway(data.neuralSway);
           if (data.agentStats) setAgentStats(data.agentStats);
           if (data.depth) setDepth(data.depth);
-          if (data.activeModelId) setActiveModel(data.activeModelId);
+          if (data.activeModelId) {
+            const loadedModel = String(data.activeModelId);
+            if (loadedModel.includes('8b') || loadedModel.includes('lite')) {
+              setActiveModel('gemini-3.1-flash-lite');
+            } else if (loadedModel.startsWith('gemini-1.') || loadedModel.startsWith('gemini-2.') || loadedModel.startsWith('gemini-3.5')) {
+              setActiveModel('gemini-4-hydrogen');
+            } else {
+              setActiveModel(loadedModel);
+            }
+          }
         }
         setIsCognitiveModelLoaded(true);
 
@@ -972,7 +979,7 @@ function MainApp() {
   useEffect(() => {
     if (!user) return;
     
-    const isMounted = true;
+    let isMounted = true;
     import('dexie').then(() => {
       // UI Hydration: Load high-dimensional memory states from local Dexie database for <10ms inference latency
       localDb.memories.where('[userId+state]').between([user.uid, ''], [user.uid, '\uffff']).toArray().then((cached: any[]) => {
@@ -1307,7 +1314,7 @@ function MainApp() {
     }
   }, [debouncedSearchQuery]);
 
-  const [memoryViewMode, setMemoryViewMode] = useState<'list' | 'timeline' | 'graph' | '3d' | 'episodes' | 'skills'>('list');
+  const [memoryViewMode, setMemoryViewMode] = useState<'3d' | 'episodes' | 'graph' | 'list' | 'skills' | 'timeline'>('list');
   const [isConsolidating, setIsConsolidating] = useState(false);
   
   // Bulk selection and actions
@@ -1704,7 +1711,7 @@ function MainApp() {
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeMessages]);
+  }, [messages]);
 
   const triggerSwayRNG = () => {
     if (isSpinning) return;
@@ -2133,7 +2140,7 @@ function MainApp() {
       if (data.extractedMemory) {
         addLog(`Extracting new memory: ${data.extractedMemory}`, 'NEURAL', 'MEMORY', traceId);
         
-        let embedding: number[] | undefined ;
+        let embedding: number[] | undefined = undefined;
         try {
           const embedRes = await fetch('/api/embed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: data.extractedMemory }) });
           const embedData = await embedRes.json();
@@ -2277,7 +2284,7 @@ function MainApp() {
     addLog(`Direct neural link: injecting custom concept node`, 'INFO', 'CORE');
     const strength = 100;
     
-    let embedding: number[] | undefined ;
+    let embedding: number[] | undefined = undefined;
     try {
       const res = await fetch('/api/embed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
       const data = await res.json();
@@ -3135,7 +3142,7 @@ function MainApp() {
                       onDismiss={handleDismissInsight}
                       onTimeout={handleInsightTimeout}
                     />
-                    <InsightFeed onReward={(r, id) => { rlAgent.current?.applyDelayedInsightReward(r, id); }} />
+                    <InsightFeed onReward={(r: number) => { rlAgent.current?.applyDelayedInsightReward(r); }} />
                       
                     {/* Messages */}
                     <div className="flex-1 overflow-y-auto custom-scrollbar p-6 z-10 scroll-smooth">
@@ -3524,7 +3531,7 @@ function MainApp() {
               <form onSubmit={handleSend} className={`relative flex items-end gap-2 border rounded-3xl p-3 transition-all duration-300 focus-within:border-indigo-500/60 focus-within:ring-4 focus-within:ring-indigo-500/10 focus-within:shadow-[0_0_40px_rgba(99,102,241,0.15)] ${
                 theme === 'dark' ? 'bg-[#0a0a0f] border-white/10' : 'bg-white border-black/10 shadow-sm'
               }`}>
-                <button type="button" className={`p-3 rounded-full transition-colors ${theme === 'dark' ? 'text-slate-400 hover:text-indigo-400 hover:bg-white/5' : 'text-slate-500 hover:text-indigo-600 hover:bg-black/5'}`}>
+                <button type="button" onClick={toggleRecording} className={`p-3 rounded-full transition-colors ${isRecording ? 'text-red-500 animate-pulse bg-red-500/10' : (theme === 'dark' ? 'text-slate-400 hover:text-indigo-400 hover:bg-white/5' : 'text-slate-500 hover:text-indigo-600 hover:bg-black/5')}`}>
                   <Paperclip className="w-5 h-5" />
                 </button>
                 
@@ -3546,7 +3553,7 @@ function MainApp() {
                   rows={1}
                 />
                 
-                <button type="button" onClick={toggleRecording} className={`p-3 rounded-full transition-colors ${isRecording ? 'text-red-500 animate-pulse bg-red-500/10' : (theme === 'dark' ? 'text-slate-400 hover:text-indigo-400 hover:bg-white/5' : 'text-slate-500 hover:text-indigo-600 hover:bg-black/5')}`}>
+                <button type="button" className={`p-3 rounded-full transition-colors ${theme === 'dark' ? 'text-slate-400 hover:text-indigo-400 hover:bg-white/5' : 'text-slate-500 hover:text-indigo-600 hover:bg-black/5'}`}>
                   <Mic className="w-5 h-5" />
                 </button>
                 
@@ -3766,7 +3773,6 @@ function MainApp() {
               ) : activeTab === 'Mind Map' ? (
               <div className="animate-in fade-in slide-in-from-right-4 duration-300 h-full w-full flex flex-col gap-4 overflow-y-auto custom-scrollbar pb-10">
                 <MindMap memories={memories} theme={theme as any} sparks={sparks} onBindSpark={handleSparkBind} />
-                <UniSyncMemoryPanel theme={theme} />
               </div>
             ) : activeTab === 'Brainstorm' ? (
               <div className="animate-in fade-in slide-in-from-right-4 duration-300 h-full">
@@ -3891,9 +3897,8 @@ function MainApp() {
                     }}
                     className="w-full bg-[#1c1c27] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-teal-500 transition-colors cursor-pointer font-mono"
                   >
-                    <option value="gemini-1.5-flash">gemini-1.5-flash (Fast)</option>
-                    <option value="gemini-1.5-pro">gemini-1.5-pro (Deep)</option>
-                    <option value="gemini-1.5-flash-8b">gemini-1.5-flash-8b (Lite)</option>
+                    <option value="gemini-4-hydrogen">gemini-4-hydrogen (Fast)</option>
+                    <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Lite)</option>
                   </select>
                 </div>
 

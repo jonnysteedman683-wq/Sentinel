@@ -12,6 +12,8 @@ interface MindMapProps {
   sparks?: any[];
   onBindSpark?: (spark: any) => Promise<void>;
   onCollapseWavefunction?: (id: string) => void;
+  sparks?: any[];
+  onBindSpark?: (spark: any) => Promise<void> | void;
 }
 
 const COLORS = [

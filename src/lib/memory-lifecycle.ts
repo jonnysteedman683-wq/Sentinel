@@ -98,10 +98,11 @@ You are a cognitive architect. Given these related memories, extract a single, p
 Memories:
 ${contents}
 `;
-    const insight = await callGeminiGenerate(prompt, 'gemini-3.5-flash');
+    const insightRes: any = await callGeminiGenerate(prompt, 'gemini-4-hydrogen');
+    const insightText = insightRes?.text || insightRes?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const wisdom: WisdomNode = {
       id: `wisdom-${crypto.randomUUID()}`,
-      insight: insight.trim(),
+      insight: insightText.trim(),
       sourceMemoryIds: parentMemories.map(m => m.id),
       strength: 0.9,
       createdAt: Timestamp.now(),

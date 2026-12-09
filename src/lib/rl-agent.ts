@@ -247,34 +247,36 @@ export class CuriousAgent {
     await this.train();
   }
 
-  registerDelayedTrajectory(
-    id: string,
-    stateBefore: number[],
-    action: number,
-    stateAfter: number[],
-    type: string
-  ) {
-    // Store trajectory for delayed reward processing
-  }
-
-  async applyDelayedReward(id: string, reward: string | number) {
-    const r = this.mapReward(reward);
-    this.remember(this.lastState, AgentAction.INSIGHT, r, this.currentState);
-    await this.train();
-  }
-
-  async getQValues(state: number[]): Promise<number[]> {
-    const q_values = this.q_online.forward([state]);
-    return q_values[0] || new Array(this.n_actions).fill(0);
-  }
-
   async applyInsightReward(reward: string | number) {
     const r = this.mapReward(reward);
     this.remember(this.lastState, AgentAction.INSIGHT, r, this.currentState);
     await this.train();
   }
 
-  async applyDelayedInsightReward(reward: string | number, _id?: string) {
+  private delayedTrajectories: Map<string, { state: number[]; action: number; nextState: number[]; type: string }> = new Map();
+
+  registerDelayedTrajectory(id: string, stateBefore: number[], actionIndex: number, stateAfter: number[], type: string) {
+    this.delayedTrajectories.set(id, {
+      state: [...stateBefore],
+      action: actionIndex,
+      nextState: [...stateAfter],
+      type
+    });
+  }
+
+  async applyDelayedReward(id: string, reward: string | number) {
+    const traj = this.delayedTrajectories.get(id);
+    const r = this.mapReward(reward);
+    if (traj) {
+      this.remember(traj.state, traj.action, r, traj.nextState);
+      this.delayedTrajectories.delete(id);
+      await this.train();
+    } else {
+      await this.applyInsightReward(reward);
+    }
+  }
+
+  async applyDelayedInsightReward(reward: string | number) {
     await this.applyInsightReward(reward);
   }
 

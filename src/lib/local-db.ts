@@ -1,20 +1,29 @@
-import Dexie from 'dexie';
+/**
+ * Local IndexedDB Dexie client for offline caching and sub-10ms UI hydration.
+ */
+import { Dexie, type EntityTable } from 'dexie';
 
 export interface CachedMemory {
   id: string;
   userId: string;
-  state: string; // 'core', 'shortTerm', 'longTerm', 'wisdom'
+  state: string;
   content: string;
-  embedding?: number[]; // High-dimensional state vectors
-  lastAccessed: number;
   updatedAt: number;
+  embedding?: number[];
+  tags?: string[];
+  strength?: number;
 }
 
-const DexieClass = (Dexie as any).default || Dexie;
+export class LocalDatabase extends Dexie {
+  memories!: EntityTable<CachedMemory, 'id'>;
 
-export const localDb = new DexieClass('AQBLocalDatabase') as any;
+  constructor() {
+    super('AQBLocalDB');
+    this.version(1).stores({
+      memories: 'id, [userId+state], userId, state, updatedAt'
+    });
+  }
+}
 
-// Schema versioning
-localDb.version(1).stores({
-  memories: 'id, [userId+state], lastAccessed, updatedAt',
-});
+export const localDb = new LocalDatabase();
+export default localDb;

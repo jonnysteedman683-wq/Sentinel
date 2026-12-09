@@ -119,7 +119,7 @@ Output ONLY a valid JSON array of 6 numbers or a JSON object with keys: "coheren
 
   try {
     const res = await ai.models.generateContent({
-      model: 'gemini-3.5-flash',
+      model: 'gemini-4-hydrogen',
       contents: [{ role: "user", parts: [{ text: prompt }] }],
       config: { responseMimeType: "application/json" }
     });
@@ -668,7 +668,6 @@ function applyResilience(app: express.Application) {
     
     try {
       const ai = getAi();
-      const aiModel = ai.getGenerativeModel({ model: "gemini-2.5-pro", generationConfig: { temperature: 0.9 } });
 
       const activeP = Object.values(PERSONAS).find(p => p.id === persona) || PERSONAS.AQB_STANDARD;
 
@@ -683,20 +682,20 @@ function applyResilience(app: express.Application) {
 
       // Run parallel evaluations
       const [res1, res2, res3] = await Promise.all([
-        aiModel.generateContent(branch1Prompt),
-        aiModel.generateContent(branch2Prompt),
-        aiModel.generateContent(branch3Prompt)
+        ai.models.generateContent({ model: "gemini-4-hydrogen", contents: branch1Prompt }),
+        ai.models.generateContent({ model: "gemini-4-hydrogen", contents: branch2Prompt }),
+        ai.models.generateContent({ model: "gemini-4-hydrogen", contents: branch3Prompt })
       ]);
 
-      const branch1Text = res1.response.text();
-      const branch2Text = res2.response.text();
-      const branch3Text = res3.response.text();
+      const branch1Text = res1.text || "";
+      const branch2Text = res2.text || "";
+      const branch3Text = res3.text || "";
 
       // Quantum Collapse (Synthesize the branches)
       const collapsePrompt = `You are evaluating three parallel branches of thought regarding the following user message: "${message}"\n\nBranch 1 (Analytical): ${branch1Text}\n\nBranch 2 (Creative): ${branch2Text}\n\nBranch 3 (Pragmatic): ${branch3Text}\n\nSynthesize these into a single, highly coherent, and definitive "collapsed" response.`;
       
-      const collapseRes = await aiModel.generateContent(collapsePrompt);
-      const finalResponse = collapseRes.response.text();
+      const collapseRes = await ai.models.generateContent({ model: "gemini-4-hydrogen", contents: collapsePrompt });
+      const finalResponse = collapseRes.text || "";
 
       res.json({
         branches: [
@@ -781,7 +780,7 @@ Classify as:
       let complexity = "standard";
       try {
           const routerResponse = await ai.models.generateContent({
-              model: "gemini-3.5-flash",
+              model: "gemini-4-hydrogen",
               contents: routerPrompt,
               config: {
                   responseMimeType: "application/json",
@@ -809,7 +808,7 @@ Classify as:
             try {
               const queryText = history.slice(-3).map((m: any) => m.content).join(" ") + " " + message;
               const embedRes = await ai.models.embedContent({
-                model: "text-embedding-004",
+                model: "gemini-embedding-2",
                 contents: queryText,
               });
               const queryEmbedding = embedRes.embeddings?.[0]?.values;
@@ -936,7 +935,7 @@ If the user shares new, important personal information, preferences, facts, or i
           
           const draftPrompt = `You are the Draft Generator in a cognitive AI system.\nGiven the user's message and retrieved context, produce an initial response.\n\nUser Message: ${message}\nRetrieved Context: ${JSON.stringify(topDocs.slice(0, 3))}`;
           const draftResponse = await ai.models.generateContent({
-              model: model || "gemini-3.5-flash",
+              model: model || "gemini-4-hydrogen",
               contents: [...chatHistoryObj.slice(0, -1), { role: "user", parts: [{ text: draftPrompt }] }],
               config: {
                   systemInstruction,
@@ -959,7 +958,7 @@ If the user shares new, important personal information, preferences, facts, or i
           
           const critiquePrompt = `You are the Critic in a cognitive AI system. Evaluate the draft response.\n\nDraft: ${draftParsed.draft}\n\nProvide a structured critique focusing on accuracy, depth, and alignment.`;
           const critiqueResponse = await ai.models.generateContent({
-              model: model || "gemini-3.5-flash",
+              model: model || "gemini-4-hydrogen",
               contents: { role: "user", parts: [{ text: critiquePrompt }] },
               config: { 
                   responseMimeType: "application/json", 
@@ -971,7 +970,7 @@ If the user shares new, important personal information, preferences, facts, or i
           
           const finalizePrompt = `Finalize the response and extract memory entities.\n\nRevised Response based on Critique: ${draftParsed.draft}\nCritique: ${critiqueParsed.critique}\nImprovements: ${critiqueParsed.improvementPlan?.join(", ")}\n\nProduce the final response.`;
           const finalizeResponse = await ai.models.generateContent({
-              model: model || "gemini-3.5-flash",
+              model: model || "gemini-4-hydrogen",
               contents: { role: "user", parts: [{ text: finalizePrompt }] },
               config: { 
                   responseMimeType: "application/json", 
@@ -992,7 +991,7 @@ If the user shares new, important personal information, preferences, facts, or i
           const stdInstruction = systemInstruction + `\n\nYou MUST follow this exact cognitive protocol:\n1. Formulate a draft.\n2. Recollect context.\n3. Reflect and critique.\n4. Refine the response.\n5. Final response text.\n6. Extract memories.`;
  
           const response = await ai.models.generateContent({
-            model: model || "gemini-3.5-flash",
+            model: model || "gemini-4-hydrogen",
             contents: chatHistoryObj,
             config: {
               systemInstruction: stdInstruction,
@@ -1061,7 +1060,7 @@ Respond directly to the user's message.
 User Message: ${message}`;
 
         const fallbackResponse = await ai.models.generateContent({
-          model: model || "gemini-3.5-flash",
+          model: model || "gemini-4-hydrogen",
           contents: [{ role: "user", parts: [{ text: fallbackPrompt }] }],
           config: {
             temperature: 0.7 + (sway ? (sway - 1) * 0.3 : 0)
@@ -1150,7 +1149,7 @@ Your chosen move is: ${move}.
 Provide your response in character, following the persona and the chosen move. Be concise, impactful, and directly address previous points if they exist.`;
 
         const utteranceRes = await ai.models.generateContent({
-          model: 'gemini-3.5-flash',
+          model: 'gemini-4-hydrogen',
           contents: [{ role: "user", parts: [{ text: movePrompt }] }]
         });
         const utterance = utteranceRes.text || "";
@@ -1242,7 +1241,7 @@ Your chosen move is: ${move}.
 Provide your response in character, following the persona and the chosen move. Be concise, impactful, and directly address previous points if they exist.`;
 
       const utteranceRes = await ai.models.generateContent({
-        model: 'gemini-3.5-flash',
+        model: 'gemini-4-hydrogen',
         contents: [{ role: "user", parts: [{ text: movePrompt }] }]
       });
       const utterance = utteranceRes.text || "";
@@ -1430,7 +1429,7 @@ ${fragments}
 Respond with the narrative text only.`;
 
         const resDream = await ai.models.generateContent({
-          model: 'gemini-3.5-flash',
+          model: 'gemini-4-hydrogen',
           contents: [{ role: 'user', parts: [{ text: prompt }] }]
         });
 
@@ -1591,14 +1590,14 @@ Respond with the narrative text only.`;
     if (ai) {
       try {
         const testRes = await ai.models.generateContent({
-          model: "gemini-3.5-flash",
+          model: "gemini-4-hydrogen",
           contents: "Echo 'API Connectivity Verified'",
           config: { maxOutputTokens: 20 }
         });
         const output = testRes.text?.trim() || "";
         addStep("LLM Core Connectivity Test", "SUCCESS", Date.now() - echoStart, undefined, {
           response: output,
-          modelUsed: "gemini-3.5-flash"
+          modelUsed: "gemini-4-hydrogen"
         });
       } catch (e: any) {
         addStep("LLM Core Connectivity Test", "FAILED", Date.now() - echoStart, e.message);
@@ -1700,7 +1699,7 @@ Respond with the narrative text only.`;
     const prompt = `You are an emotional state estimator. Given the user message, output a JSON object with valence, arousal, dominance scores between -1 and 1. Only output the JSON.
     Message: "${text}"`;
     
-    const response = await callGeminiGenerate(prompt, 'gemini-3.5-flash');
+    const response = await callGeminiGenerate(prompt, 'gemini-4-hydrogen');
     const textContent = (response as any)?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
     try {
       const vad = JSON.parse(textContent);
@@ -1759,7 +1758,7 @@ Respond with the narrative text only.`;
       
       const ai = getAi();
       const embedRes = await ai.models.embedContent({
-        model: "text-embedding-004",
+        model: "gemini-embedding-2",
         contents: text,
       });
       const embedding = embedRes.embeddings?.[0]?.values;
@@ -1832,7 +1831,7 @@ Respond with the narrative text only.`;
 
       const ai = getAi();
       const response = await ai.models.generateContent({
-        model: "gemini-3.1-pro-preview",
+        model: "gemini-4-hydrogen",
         contents: `You are an advanced Entity Recognition and Disambiguation (ERD) engine modeled after Stanford CoreNLP, with a specific focus on the biomedical domain, gene functions, disease pathways, and quantum meta-learning (MAML/RML) concepts. 
         Analyze the text, identify precise object recognition boundaries, and extract highly specific concepts. Classify their type (e.g., Gene, Disease, Pathway, Quantum_State, Algorithm), and resolve them to canonical definitions.
         Provide the output as JSON conforming to this schema: { entities: { name: string, type: string, canonical: string, relations: string[] }[] }
@@ -1957,7 +1956,7 @@ Respond with the narrative text only.`;
       const prompt = "Analyze this image and describe its key contents, structures, text, and overall context in detail to be stored as a neural memory. Also suggest 3 to 5 short semantic tags. Output format MUST be strictly JSON like: { \"summary\": \"detailed description\", \"tags\": [\"tag1\", \"tag2\"] }";
 
       const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: "gemini-4-hydrogen",
         contents: [
           {
             role: "user",
@@ -2000,7 +1999,7 @@ Respond with the narrative text only.`;
       
       const ai = getAi();
       const embedRes = await ai.models.embedContent({
-        model: "text-embedding-004",
+        model: "gemini-embedding-2",
         contents: text,
       });
       const embedding = embedRes.embeddings?.[0]?.values;
@@ -2023,7 +2022,7 @@ Respond with the narrative text only.`;
       const prompt = `Analyze the following memory and assign 1 to 3 relevant category tags (e.g., "Technical", "Personal", "Project", "Preference"). Output ONLY a valid JSON array of strings. Memory: "${text}"`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-4-hydrogen",
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         config: {
           responseMimeType: "application/json",
@@ -2063,7 +2062,7 @@ Respond with the narrative text only.`;
         try {
           const queryText = memories.filter((m: any) => m).map((m: any) => m.text).join(" ");
           const embedRes = await ai.models.embedContent({
-            model: "text-embedding-004",
+            model: "gemini-embedding-2",
             contents: queryText,
           });
           const queryEmbedding = embedRes.embeddings?.[0]?.values;
@@ -2104,7 +2103,7 @@ ${retrievedContext}`;
 
       // Use FallbackGenAI's generateContent method
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
            temperature: 0.2, responseMimeType: "application/json"
@@ -2162,7 +2161,7 @@ Perspective/Lens: ${perspective}
 Output ONLY a valid JSON array of strings, where each string is a distinct idea. Provide ${count} highly creative, insightful, and diverse ideas matching the specified perspective.`;
       
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-4-hydrogen",
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         config: {
           responseMimeType: "application/json",
@@ -2564,7 +2563,7 @@ Output ONLY a valid JSON array of strings, where each string is a distinct idea.
 
       const ai = getAi();
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json"
@@ -2825,7 +2824,7 @@ Output MUST be a valid JSON object with the following structure:
 
       const ai = getAi();
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-4-hydrogen",
         contents: prompt,
         config: {
           responseMimeType: "application/json"
@@ -2938,7 +2937,7 @@ Generate 3 distinct, mutually exclusive hypotheses or approaches to answer this 
 Output ONLY a JSON array of strings, where each string is an approach.`;
       
       const brainstormRes = await ai.models.generateContent({
-        model: "gemini-3.5-flash",
+        model: "gemini-4-hydrogen",
         contents: brainstormPrompt,
         config: { responseMimeType: "application/json" }
       });
@@ -2952,7 +2951,7 @@ Evaluate these approaches. Which one holds the most merit? Or is a synthesis of 
 Provide a final, highly structured, comprehensive answer.`;
 
       const finalRes = await ai.models.generateContent({
-        model: "gemini-3.5-pro",
+        model: "gemini-4-hydrogen",
         contents: synthesizePrompt
       });
 
@@ -3130,7 +3129,7 @@ Provide a final, highly structured, comprehensive answer.`;
         const prompt = `You are the Brain Architect. Based on the following recent user memories:\n${recentText || "None."}\nPropose 3 new autonomous goals or behavioral directives for the AI system. For each proposal, provide a descriptive goal text and a short rationale explaining why it helps system evolution or aligns with the user's focus.\nOutput format MUST be strictly JSON:\n{\n  "proposals": [\n    { "text": "Goal Description", "rationale": "Rationale details..." }\n  ]\n}`;
 
         const response = await ai.models.generateContent({
-          model: "gemini-3.5-flash",
+          model: "gemini-4-hydrogen",
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           config: { responseMimeType: "application/json" }
         });
@@ -3301,7 +3300,7 @@ Provide a final, highly structured, comprehensive answer.`;
 
     const ai = getAi();
     const response = await ai.models.generateContent({
-      model: 'gemini-3.5-flash',
+      model: 'gemini-4-hydrogen',
       contents: `You are the reflective cortex of AQB. Below are this week's memory traces, ordered by salience.\n\n${corpus}\n\nSynthesize ONE insight (2-4 sentences): the dominant theme, an emergent pattern, and one actionable implication. Respond with the insight text only — no preamble, no markdown.`,
     });
 
@@ -3312,7 +3311,7 @@ Provide a final, highly structured, comprehensive answer.`;
       text,
       period: { start: weekAgo, end: now },
       memoryCount: memories.length,
-      model: 'gemini-3.5-flash',
+      model: 'gemini-4-hydrogen',
       createdAt: FieldValue.serverTimestamp(),
     });
 
@@ -3406,25 +3405,51 @@ Provide a final, highly structured, comprehensive answer.`;
     res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
   });
 
-  const isProd = process.env.NODE_ENV === "production" || fs.existsSync(path.join(process.cwd(), "dist/index.html"));
+  const isProd = process.env.NODE_ENV === "production" || (Boolean(process.argv[1]?.includes("dist/server.js")) && !process.env.npm_lifecycle_event?.includes("dev"));
+  const publicPath = path.join(process.cwd(), "public");
+  if (fs.existsSync(publicPath)) {
+    app.use(express.static(publicPath));
+  }
+
   if (!isProd) {
     try {
       const { createServer: createViteServer } = await import("vite");
       const vite = await createViteServer({
-        server: { middlewareMode: true },
+        server: { middlewareMode: true, hmr: false, ws: false },
         appType: "spa",
       });
       console.log("[Vite] Middleware initialized successfully.");
+      app.get("/@vite/client", async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest("/@vite/client");
+          if (result?.code) {
+            const patched = result.code.replace(
+              "let wsTransport = createWebSocketModuleRunnerTransport",
+              "let wsTransport = ((_opts) => ({ async connect() {}, async disconnect() {}, send() {} }))"
+            );
+            res.setHeader("Content-Type", "application/javascript");
+            return res.send(patched);
+          }
+        } catch {
+          // Fall through to vite.middlewares
+        }
+        next();
+      });
       app.use(vite.middlewares);
     } catch (e) {
       console.error("[Vite] Critical Failure during initialization:", e);
     }
   } else {
     const distPath = path.join(process.cwd(), "dist");
+    const indexPath = path.join(distPath, "index.html");
     app.use("/src", express.static(path.join(process.cwd(), "src")));
     app.use(express.static(distPath));
     app.get("*all", (_req, res) => {
-      res.sendFile(path.join(distPath, "index.html"));
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else {
+        res.status(503).send("Application is starting up, please reload in a moment.");
+      }
     });
   }
 

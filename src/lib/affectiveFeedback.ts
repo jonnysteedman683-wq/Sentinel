@@ -22,7 +22,7 @@ export async function processAffectiveFeedback(
     const prompt = `Analyze the emotional tone of this debate transcript. Output JSON only with "v" (valence, -1 to 1), "a" (arousal, -1 to 1), and "d" (dominance, -1 to 1). 
 Transcript: ${debateTranscript}`;
 
-    const response = await callGeminiGenerate(prompt, 'gemini-3.5-flash');
+    const response = await callGeminiGenerate(prompt, 'gemini-4-hydrogen');
     const textContent =
       (response as GenAiTextResponse)?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
 

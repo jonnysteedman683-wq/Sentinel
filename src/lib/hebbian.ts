@@ -205,7 +205,7 @@ export async function neurogenesisPhase(userId: string, vad: { v: number, a: num
           if (sim > threshold) {
             // Generate Bridge
             const prompt = `Synthesize a bridging conceptual insight connecting these two ideas (max 1 sentence):\nIdea 1: ${m1.content}\nIdea 2: ${m2.content}`;
-            const insightResponse = await callGeminiGenerate(prompt, 'gemini-3.5-flash');
+            const insightResponse = await callGeminiGenerate(prompt, 'gemini-4-hydrogen');
             const insight = (insightResponse as any)?.candidates?.[0]?.content?.parts?.[0]?.text || `A conceptual bridge between idea 1 and idea 2.`;
             
             const bridgeId = `bridge-${randomUUID()}`;

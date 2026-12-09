@@ -73,9 +73,8 @@ Instruction: ${instruction}
 Respond with your thoughts and contribution. If you want to update the scratchpad, enclose the NEW complete scratchpad content within <SCRATCHPAD>...</SCRATCHPAD> tags.`;
 
       const response = await ai.models.generateContent({
-        model: "gemini-3.5-pro",
-        contents: prompt,
-        config: { temperature: 0.7 }
+        model: "gemini-4-hydrogen",
+        contents: prompt
       });
 
       const text = response.text || "";
